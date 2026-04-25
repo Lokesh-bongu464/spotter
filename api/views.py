@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+
 from django.views.generic import TemplateView
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -9,6 +12,18 @@ from api.services.routing import RoutingService
 from api.services.station_finder import StationFinder
 from api.services.fuel_optimizer import FuelOptimizer
 from api.utils.constants import MPG, TANK_CAPACITY_GALLONS
+
+
+# Cache geocoding results — same city won't hit the API twice
+@lru_cache(maxsize=256)
+def _cached_geocode(location_text):
+    return GeocodingService().geocode(location_text)
+
+
+# Cache routing results — same start+end won't hit the API twice
+@lru_cache(maxsize=64)
+def _cached_route(start_lat, start_lng, end_lat, end_lng):
+    return RoutingService().get_route((start_lat, start_lng), (end_lat, end_lng))
 
 
 class IndexView(TemplateView):
@@ -66,11 +81,13 @@ class RouteView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Geocode start and end locations
+        # Geocode start and end locations in parallel
         try:
-            geocoder = GeocodingService()
-            start_coords = geocoder.geocode(start)
-            end_coords = geocoder.geocode(end)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                future_start = pool.submit(_cached_geocode, start)
+                future_end = pool.submit(_cached_geocode, end)
+                start_coords = future_start.result(timeout=15)
+                end_coords = future_end.result(timeout=15)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
@@ -79,10 +96,12 @@ class RouteView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        # Get driving route
+        # Get driving route (cached for repeated queries)
         try:
-            routing = RoutingService()
-            route = routing.get_route(start_coords, end_coords)
+            route = _cached_route(
+                start_coords[0], start_coords[1],
+                end_coords[0], end_coords[1],
+            )
         except Exception:
             return Response(
                 {"error": "Routing service temporarily unavailable"},

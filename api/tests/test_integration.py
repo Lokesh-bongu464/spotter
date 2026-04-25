@@ -20,6 +20,7 @@ from api.services.fuel_optimizer import FuelOptimizer
 from api.services.station_finder import StationFinder
 from api.services.geocoding import GeocodingService
 from api.services.routing import RoutingService
+from api.views import _cached_geocode, _cached_route
 from api.utils.constants import (
     MAX_RANGE_MILES, MPG, TANK_CAPACITY_GALLONS,
     DEFAULT_CORRIDOR_MILES, MAX_CORRIDOR_MILES,
@@ -477,6 +478,8 @@ class RouteViewGeocodingErrorTest(TestCase):
 
     def setUp(self):
         self.client = Client()
+        _cached_geocode.cache_clear()
+        _cached_route.cache_clear()
 
     @patch.object(GeocodingService, 'geocode', side_effect=ValueError("Could not geocode: Nowhere"))
     def test_bad_location_returns_400(self, mock_geo):
@@ -496,6 +499,8 @@ class RouteViewRoutingErrorTest(TestCase):
 
     def setUp(self):
         self.client = Client()
+        _cached_geocode.cache_clear()
+        _cached_route.cache_clear()
 
     @patch.object(GeocodingService, 'geocode', return_value=(40.7, -74.0))
     @patch.object(RoutingService, 'get_route', side_effect=ConnectionError("timeout"))
@@ -510,6 +515,8 @@ class RouteViewNoStationsTest(TestCase):
 
     def setUp(self):
         self.client = Client()
+        _cached_geocode.cache_clear()
+        _cached_route.cache_clear()
 
     @patch.object(GeocodingService, 'geocode', return_value=(40.7, -74.0))
     @patch.object(RoutingService, 'get_route', return_value={
@@ -528,6 +535,8 @@ class RouteViewSuccessTest(TestCase):
 
     def setUp(self):
         self.client = Client()
+        _cached_geocode.cache_clear()
+        _cached_route.cache_clear()
         self.station = FuelStation.objects.create(
             opis_id=100, name="Mock Station", address="I-40 Exit 1",
             city="TestCity", state="TX", rack_id=1,
