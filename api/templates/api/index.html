@@ -1,0 +1,190 @@
+{% extends "api/base.html" %}
+{% load static %}
+
+{% block content %}
+<!-- Header -->
+<header class="header">
+    <div class="header-inner">
+        <div class="logo">
+            <span class="logo-icon">&#9981;</span>
+            <span class="logo-text">SPOTTER</span>
+        </div>
+        <span class="header-subtitle">Fuel Route Optimizer</span>
+    </div>
+</header>
+
+<!-- Search Section -->
+<section class="search-section">
+    <div class="search-card">
+        <div class="search-row">
+            <div class="input-group">
+                <label class="input-label">FROM</label>
+                <div class="input-wrapper autocomplete-wrapper">
+                    <span class="input-icon">&#128205;</span>
+                    <input type="text" id="start-input" placeholder="Enter start city" autocomplete="off">
+                    <ul class="autocomplete-list hidden" id="start-suggestions"></ul>
+                </div>
+            </div>
+            <div class="arrow-divider">&#10132;</div>
+            <div class="input-group">
+                <label class="input-label">TO</label>
+                <div class="input-wrapper autocomplete-wrapper">
+                    <span class="input-icon">&#128205;</span>
+                    <input type="text" id="end-input" placeholder="Enter destination city" autocomplete="off">
+                    <ul class="autocomplete-list hidden" id="end-suggestions"></ul>
+                </div>
+            </div>
+        </div>
+        <!-- Vehicle Configuration -->
+        <div class="vehicle-row">
+            <div class="vehicle-group">
+                <label class="input-label">FUEL EFFICIENCY</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">&#9981;</span>
+                    <input type="number" id="mpg-input" value="10" min="1" max="100" step="0.5" autocomplete="off">
+                    <span class="input-suffix">mpg</span>
+                </div>
+            </div>
+            <div class="vehicle-group">
+                <label class="input-label">TANK CAPACITY</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">&#9981;</span>
+                    <input type="number" id="tank-input" value="50" min="5" max="500" step="1" autocomplete="off">
+                    <span class="input-suffix">gal</span>
+                </div>
+            </div>
+            <div class="vehicle-group range-display">
+                <label class="input-label">MAX RANGE</label>
+                <div class="range-value" id="range-display">500 mi</div>
+            </div>
+        </div>
+        <button id="search-btn" class="cta-button">
+            <span class="cta-icon">&#9889;</span>
+            <span>FIND OPTIMAL ROUTE</span>
+        </button>
+    </div>
+</section>
+
+<!-- Loading State -->
+<div id="loading-state" class="loading-state hidden">
+    <div class="spinner"></div>
+    <p class="loading-text">Calculating optimal fuel route...</p>
+    <p class="loading-sub">Analyzing 6,700+ stations for the best prices</p>
+</div>
+
+<!-- Error State -->
+<div id="error-state" class="error-state hidden">
+    <div class="error-card">
+        <span class="error-icon">&#9888;</span>
+        <p id="error-message" class="error-message"></p>
+        <button id="error-dismiss" class="error-dismiss">Try Again</button>
+    </div>
+</div>
+
+<!-- Hero (Landing State) -->
+<section id="hero-section" class="hero-section">
+    <div class="hero-content">
+        <div class="hero-icon">&#9981;</div>
+        <h2 class="hero-title">Plan your most cost-effective fuel stops across America</h2>
+        <p class="hero-subtitle">Enter a start and end location to get your optimized fuel route with real prices.</p>
+        <div class="stats-row">
+            <div class="stat-card">
+                <span class="stat-number stat-green" id="hero-range">500 mi</span>
+                <span class="stat-label">max range</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number stat-blue" id="hero-mpg">10 mpg</span>
+                <span class="stat-label">efficiency</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number stat-purple">6,700+</span>
+                <span class="stat-label">truck stops</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Results Section (hidden until search) -->
+<section id="results-section" class="results-section hidden">
+    <!-- Map -->
+    <div class="map-container">
+        <div id="map" class="map"></div>
+    </div>
+
+    <!-- Trip Summary Cards -->
+    <div class="summary-section">
+        <h3 class="section-title">TRIP SUMMARY</h3>
+        <div class="summary-grid">
+            <div class="summary-card">
+                <span class="summary-label">TOTAL DISTANCE</span>
+                <span class="summary-value" id="total-distance">—</span>
+                <span class="summary-unit">miles</span>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">DRIVE TIME</span>
+                <span class="summary-value" id="drive-time">—</span>
+                <span class="summary-unit">hours</span>
+            </div>
+            <div class="summary-card card-highlight-green">
+                <span class="summary-label">TOTAL FUEL COST</span>
+                <span class="summary-value summary-green" id="total-cost">—</span>
+                <span class="summary-unit">optimized</span>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">FUEL STOPS</span>
+                <span class="summary-value" id="total-stops">—</span>
+                <span class="summary-unit">stations</span>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">TOTAL GALLONS</span>
+                <span class="summary-value" id="total-gallons">—</span>
+                <span class="summary-unit">gallons</span>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">AVG PRICE</span>
+                <span class="summary-value" id="avg-price">—</span>
+                <span class="summary-unit">per gallon</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fuel Stops Table -->
+    <div class="stops-section">
+        <h3 class="section-title">FUEL STOP BREAKDOWN</h3>
+        <div class="table-wrapper">
+            <table class="stops-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Station</th>
+                        <th>Location</th>
+                        <th>Price/gal</th>
+                        <th>Gallons</th>
+                        <th>Cost</th>
+                        <th>Miles from Start</th>
+                        <th>Range on Arrival</th>
+                    </tr>
+                </thead>
+                <tbody id="stops-tbody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer class="footer">
+    <span>Spotter v1.0</span>
+    <span class="footer-sep">|</span>
+    <span>OPIS Fuel Prices</span>
+    <span class="footer-sep">|</span>
+    <span>OpenRouteService</span>
+    <span class="footer-sep">|</span>
+    <span>OpenStreetMap</span>
+</footer>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'api/js/map.js' %}"></script>
+<script src="{% static 'api/js/app.js' %}"></script>
+{% endblock %}
